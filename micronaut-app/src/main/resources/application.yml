@@ -1,0 +1,36 @@
+micronaut:
+  application:
+    name: micronaut-app
+  server:
+    port: ${SERVER_PORT:8085}
+
+datasources:
+  default:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/diabetesdb}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:haslo}
+    driver-class-name: org.postgresql.Driver
+    db-type: postgres
+jpa.default.properties.hibernate.hbm2ddl.auto: update
+
+jpa:
+  hibernate:
+    naming:
+      physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+
+
+eureka:
+  client:
+    registration:
+      enabled: true
+    defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+
+netty:
+  default:
+    allocator:
+      max-order: 3
+
+requests_urls:
+  user_data: ${URL_USER_DATA:http://localhost:8082}
+  model: ${URL_MODEL:http://localhost:5000}
+

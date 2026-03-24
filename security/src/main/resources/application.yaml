@@ -1,0 +1,17 @@
+
+jwt:
+  keystore:
+    path: ${KEYSTORE_PATH:classpath:keystore.jks}
+    password: ${KEYSTORE_PASSWORD:haslo123}
+    alias: jwt-key
+    keypass: ${KEYSTORE_KEYPASS:haslo123}
+
+  refresh:
+    exp: 30 # days
+  access:
+    exp: 10 # minutes
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}

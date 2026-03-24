@@ -1,0 +1,195 @@
+name: diabetes
+
+services:
+
+# ---------------------------      
+# DATABASE - DIABETES     
+# ---------------------------      
+  postgres_diabetes:
+    image: postgres
+    container_name: postgres_diabetes
+    restart: always
+    environment:
+      POSTGRES_DB: diabetesdb
+      POSTGRES_USER: xxx
+      POSTGRES_PASSWORD: xxx
+    ports:
+      - "5434:5432"
+    networks:
+      - main-network
+    volumes:
+      - postgres-diabetes-data:/var/lib/postgresql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d diabetesdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+      
+      
+# ---------------------------      
+# DATABASE - AUTH     
+# ---------------------------      
+  postgres_auth:
+    image: postgres
+    container_name: postgres_auth
+    restart: always
+    environment:
+      POSTGRES_DB: diabetes_prediction_user_data
+      POSTGRES_USER: xxx
+      POSTGRES_PASSWORD: xxx
+    ports:
+      - "5433:5432"
+    networks:
+      - main-network
+    volumes:
+      - postgres-auth-data:/var/lib/postgresql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d diabetes_prediction_user_data"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+      
+      
+# ---------------------------      
+# EUREKA    
+# ---------------------------
+  eureka:
+    container_name: eureka
+    restart: always
+    build:
+      context: ./eureka
+    environment:
+      - SERVER_PORT=8761
+    ports:
+      - "8761:8761"
+    networks:
+      - main-network
+
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://eureka:8761/eureka/apps"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+
+# ---------------------------      
+# GATEWAY    
+# ---------------------------
+  gateway:
+    container_name: gateway
+    restart: always
+    depends_on:
+      eureka:
+        condition: service_healthy
+      security:
+        condition: service_healthy
+    build:
+      context: ./gateway
+    environment:
+      - SERVER_PORT=3333
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka/
+      - ROUTE_AUTH=http://security:8082
+      - ROUTE_MAIN_SERVER=http://micronaut:8085
+    ports:
+      - "3333:3333"
+    networks:
+      - main-network
+
+
+# ---------------------------      
+# SECURITY    
+# ---------------------------      
+  security:
+    container_name: security
+    restart: always
+    depends_on:
+      postgres_auth:
+        condition: service_healthy
+    build:
+      context: ./security
+    environment:
+      - SERVER_PORT=8082
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka/
+      - DB_URL=jdbc:postgresql://postgres_auth:5432/diabetes_prediction_user_data
+      - DB_USERNAME=xxx
+      - DB_PASSWORD=xxx
+      - KEYSTORE_PATH=file:/app/security/keystore.jks
+      - KEYSTORE_PASSWORD=xxx
+      - KEYSTORE_KEYPASS=xxx
+      - ROUTE_AUTH=http://security:8082
+      - ROUTE_GATEWAY=http://gateway:3333
+    ports:
+      - "8082:8082"
+      
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://security:8082/.well-known/openid-configuration"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+      
+    networks:
+      - main-network
+
+
+# ---------------------------      
+# MICRONAUT    
+# ---------------------------
+  micronaut:
+    container_name: micronaut
+    restart: always
+    depends_on:
+      eureka:
+        condition: service_healthy
+      postgres_diabetes:
+        condition: service_healthy
+    build:
+      context: ./micronaut-app
+    environment:
+      - SERVER_PORT=8085
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka/
+      - DB_URL=jdbc:postgresql://postgres_diabetes:5432/diabetesdb
+      - DB_USERNAME=xxx
+      - DB_PASSWORD=xxx
+      - URL_USER_DATA=http://security:8082
+      - URL_MODEL=http://flask:5000
+    ports:
+      - "8085:8085"
+    networks:
+      - main-network
+
+
+# ---------------------------      
+# FLASK    
+# ---------------------------
+  flask:
+    container_name: flask
+    restart: always
+    depends_on:
+      eureka:
+        condition: service_healthy
+    build:
+      context: ./flask-app
+    ports:
+      - "5000:5000"
+    environment:
+      SERVICE_NAME: flask-app
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PORT: 5000
+      EUREKA_INSTANCE_HOSTNAME: flask
+    networks:
+      - main-network
+
+
+networks:
+  main-network:
+    driver: bridge
+
+volumes:
+  postgres-diabetes-data:
+  postgres-auth-data:

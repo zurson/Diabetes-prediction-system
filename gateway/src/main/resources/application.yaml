@@ -1,0 +1,38 @@
+server:
+  port: ${SERVER_PORT:3333}
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: micronaut-user
+              uri: ${ROUTE_MAIN_SERVER:http://localhost:8085}
+              predicates:
+                - Path=/diabetes
+
+            - id: micronaut-admin
+              uri: ${ROUTE_MAIN_SERVER:http://localhost:8085}
+              predicates:
+                - Path=/admin/**
+
+            - id: auth
+              uri: ${ROUTE_AUTH:http://localhost:8082}
+              predicates:
+                - Path=/auth/**,/.well-known/**,/logout/**,/me,/user/**
+            - id: authTest
+              uri: ${ROUTE_AUTH:http://localhost:8082}
+              predicates:
+                - Path=/security/demo/**
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${ROUTE_AUTH:http://localhost:8082}
